@@ -35,7 +35,9 @@ interface BtwHistoryTurn {
   /** Optional excerpts newly attached to this specific historical user turn. */
   readonly quotes?: readonly string[];
 }
+type BtwScope = 'conversation' | 'selection';
 interface BtwStreamRequest {
+  readonly scope?: BtwScope;
   readonly sessionId: string;
   readonly question: string;
   /** Single highlighted excerpt (kept for backwards compatibility). */
@@ -168,4 +170,4 @@ export interface Config {
 }
 export declare const Config: z<Config>;
 export declare function apply(ctx: Context, config: Config): void;
-export type { BtwEngineConfig, BtwHistoryTurn, BtwOnceResult, BtwPresetId, BtwSelectionPayload, BtwStreamEvent, BtwStreamRequest, BtwUsage, SessionSnapshot };
+export type { BtwEngineConfig, BtwHistoryTurn, BtwOnceResult, BtwPresetId, BtwScope, BtwSelectionPayload, BtwStreamEvent, BtwStreamRequest, BtwUsage, SessionSnapshot };
