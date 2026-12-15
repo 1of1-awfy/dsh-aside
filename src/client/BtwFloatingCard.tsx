@@ -47,13 +47,29 @@ export function BtwFloatingCard({ store, t }: BtwFloatingCardProps) {
   })
 
   useLayoutEffect(() => {
-    if (state.mode !== 'floating' || state.dragPos !== null) return
     const el = cardRef.current
-    const width = el?.offsetWidth || 468
-    const height = Math.max(el?.offsetHeight || 380, 340)
-    const vp = { width: window.innerWidth, height: window.innerHeight }
-    setComputedPos(computeFloatingCardPosition(state.anchor, { width, height }, vp))
-  }, [state.mode, state.anchor, state.dragPos])
+    if (state.mode !== 'floating' || !el) return
+    const fit = () => {
+      const width = el.offsetWidth || 468
+      const height = el.offsetHeight || 380
+      const vp = { width: window.innerWidth, height: window.innerHeight }
+      if (!state.dragPos) {
+        setComputedPos(computeFloatingCardPosition(state.anchor, { width, height }, vp))
+      } else if (!dragOriginRef.current) {
+        const x = Math.max(0, Math.min(state.dragPos.x, vp.width - width - 8))
+        const y = Math.max(0, Math.min(state.dragPos.y, vp.height - height - 8))
+        if (x !== state.dragPos.x || y !== state.dragPos.y) store.setDragPosition({ x, y })
+      }
+    }
+    fit()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
+    observer?.observe(el)
+    window.addEventListener('resize', fit)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', fit)
+    }
+  }, [state.mode, state.anchor, state.dragPos, dragging, store])
 
   const effectivePos = state.dragPos ?? computedPos
 

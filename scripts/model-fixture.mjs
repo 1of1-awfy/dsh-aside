@@ -55,7 +55,9 @@ http
       console.error('FAIL: unexpected tools or main-session marker')
       return res.destroy()
     }
-    const parts = aside
+    const parts = raw.includes('TEST_CODE')
+      ? ['第一段\n\n', '```js\nconst n = 5\n```\n\n', '第二段']
+      : aside
       ? raw.includes('TEST_FOLLOW')
         ? ['新差值', '是 3。']
         : ['第一个上限为 3，', '第二个为 5，', '差值是 2。']

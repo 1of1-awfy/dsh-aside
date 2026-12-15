@@ -92,6 +92,10 @@ try {
     await page.waitForTimeout(500)
     assert.deepEqual(errors, [])
     assert.match(await draft.innerText(), /第一行草稿[\s\S]*第二行草稿[\s\S]*差值是 2/)
+    await page.waitForFunction(() => {
+      const rect = document.querySelector('.dsh-btw-textarea')?.getBoundingClientRect()
+      return rect && rect.bottom <= innerHeight && rect.top >= 0
+    }, undefined, { timeout: 3000 })
     await shot('draft')
     console.log('PASS concurrent main task, draft insertion', new Date().toISOString())
   } catch (e) {

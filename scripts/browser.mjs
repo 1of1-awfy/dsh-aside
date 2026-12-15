@@ -188,6 +188,12 @@ try {
       assert.equal(await page.evaluate(() => window.requests.length), 3)
       assert.deepEqual(errors, [])
       console.log(round, 'PASS stop and retry; no page errors')
+      await page.setViewportSize({ width: 580, height: 510 })
+      await page.waitForFunction(() => {
+        const rect = document.querySelector('.dsh-btw-textarea')?.getBoundingClientRect()
+        return rect && rect.bottom <= innerHeight && rect.top >= 0 && rect.left >= 0 && rect.right <= innerWidth
+      }, undefined, { timeout: 3000 })
+      console.log(round, 'PASS composer in viewport at 580x510')
       if (round === 1) await page.screenshot({ path: 'artifacts/fixture.png' })
     } catch (e) {
       console.error(await page.locator('body').innerText())
