@@ -429,7 +429,10 @@ export async function* streamBtw(
     ...(signal !== undefined ? { signal } : {}),
   })
 
+  let hasText = false
+  const incomplete = { type: 'error', code: 'INCOMPLETE', message: 'Response ended without a complete answer.' } as const
   for await (const chunk of stream) {
+    signal?.throwIfAborted()
     switch (chunk.type) {
       case 'reasoning-delta':
         if (chunk.text.length > 0) {
@@ -437,6 +440,7 @@ export async function* streamBtw(
         }
         break
       case 'text-delta':
+        if (chunk.text.trim()) hasText = true
         if (chunk.text.length > 0) {
           yield { type: 'text-delta', text: chunk.text }
         }
@@ -457,8 +461,10 @@ export async function* streamBtw(
             code: 'ABORTED',
             message: chunk.reason.failure.message || 'Request aborted.',
           }
-        } else {
+        } else if (hasText && chunk.reason.kind === 'stop') {
           yield { type: 'done', finishKind: chunk.reason.kind }
+        } else {
+          yield incomplete
         }
         return
       default:
@@ -466,7 +472,8 @@ export async function* streamBtw(
     }
   }
 
-  yield { type: 'done', finishKind: 'stop' }
+  signal?.throwIfAborted()
+  yield incomplete
 }
 
 export interface BtwOnceResult {

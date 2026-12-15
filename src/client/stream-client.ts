@@ -77,7 +77,7 @@ export async function fetchBtwStream(
   if (!response.ok) {
     let message = `HTTP ${response.status}`
     try {
-      const json = (await response.json()) as { error?: string }
+      const json = (await response.clone().json()) as { error?: string }
       if (typeof json.error === 'string' && json.error.length > 0) {
         message = json.error
       }
@@ -110,6 +110,7 @@ export async function fetchBtwStream(
         remainder = consumed.remainder
         for (const event of consumed.events) {
           onEvent(event)
+          if (event.type === 'done' || event.type === 'error') return
         }
       }
     }

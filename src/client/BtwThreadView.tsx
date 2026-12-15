@@ -263,7 +263,7 @@ export function BtwThreadView({
 
                 {turn.status === 'error' && (
                   <div className="dsh-btw-error" role="alert">
-                    <span>{turn.error || 'Request failed'}</span>
+                    <span>{turn.incomplete ? t('status.incomplete') : turn.error || 'Request failed'}</span>
                     <button
                       type="button"
                       className="dsh-btw-action-pill"

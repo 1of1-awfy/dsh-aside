@@ -46,6 +46,7 @@ export const zh = {
   'thinking.done': '思考过程',
   'status.streaming': '生成中…',
   'status.aborted': '已停止生成',
+  'status.incomplete': '回答未完整生成，请重试。残缺内容不会带入下轮。',
   'status.empty': '划词点「追问」或在下方直接输入，即可在独立旁路中提问。',
   'status.emptyHint': '不打断也不污染主对话；快捷键 ⌘J / Ctrl+J 或 /btw 随时唤出。',
 
@@ -102,6 +103,7 @@ export const en: Record<InlineBtwLocaleKey, string> = {
   'thinking.done': 'Reasoning',
   'status.streaming': 'Generating…',
   'status.aborted': 'Generation stopped',
+  'status.incomplete': 'Incomplete reply. Retry to continue. This answer is excluded from follow-ups.',
   'status.empty': 'Highlight text and click "Ask BTW", or type a side question below.',
   'status.emptyHint': 'Never interrupts or pollutes main chat; press ⌘J / Ctrl+J or /btw anytime.',
 

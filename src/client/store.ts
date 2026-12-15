@@ -41,6 +41,7 @@ export interface BtwTurn {
   readonly answer: string
   readonly status: BtwTurnStatus
   readonly error?: string
+  readonly incomplete?: boolean
   readonly provider?: string
   readonly model?: string
   readonly usage?: BtwUsage
@@ -91,7 +92,7 @@ function toBtwQuote(input: BtwQuoteInput): BtwQuote {
 function buildFollowUpHistory(turns: readonly BtwTurn[]): BtwHistoryTurn[] {
   const history: BtwHistoryTurn[] = []
   for (const turn of turns) {
-    if (turn.status !== 'done' && turn.status !== 'aborted') continue
+    if (turn.status !== 'done') continue
     if (turn.answer.trim().length === 0) continue
     history.push({
       role: 'user',
@@ -421,6 +422,7 @@ export class BtwSessionStore {
       answer: '',
       status: 'streaming',
       error: undefined,
+      incomplete: false,
       usage: undefined,
     }))
 
@@ -438,8 +440,10 @@ export class BtwSessionStore {
 
     const selections = toSelectionPayloads(quotes)
 
+    let settled = false
     const handleEvent = (event: BtwStreamEvent) => {
-      if (this.disposed || this.activeController !== controller) return
+      if (settled || this.disposed || this.activeController !== controller) return
+      settled = event.type === 'done' || event.type === 'error'
       switch (event.type) {
         case 'meta':
           this.updateTurn(turnId, (turn) => ({
@@ -467,15 +471,17 @@ export class BtwSessionStore {
           }))
           break
         case 'done':
-          this.updateTurn(turnId, (turn) => ({
-            ...turn,
-            status: 'done',
-          }))
+          this.updateTurn(turnId, (turn) =>
+            turn.answer.trim() && event.finishKind === 'stop'
+              ? { ...turn, status: 'done' }
+              : { ...turn, status: 'error', incomplete: true, error: 'Incomplete answer' },
+          )
           break
         case 'error':
           this.updateTurn(turnId, (turn) => ({
             ...turn,
             status: event.code === 'ABORTED' ? 'aborted' : 'error',
+            incomplete: event.code === 'INCOMPLETE',
             error: event.code === 'ABORTED' ? undefined : event.message,
           }))
           break
@@ -497,20 +503,16 @@ export class BtwSessionStore {
         if (this.activeController === controller) {
           this.activeController = null
           this.updateTurn(turnId, (turn) =>
-            turn.status === 'streaming' ? { ...turn, status: 'done' } : turn,
+            turn.status === 'streaming'
+              ? { ...turn, status: 'error', incomplete: true, error: 'Incomplete stream' }
+              : turn,
           )
         }
       })
       .catch((error: unknown) => {
-        if (this.activeController === controller) {
-          this.activeController = null
-        }
-        if (controller.signal.aborted) {
-          this.updateTurn(turnId, (turn) =>
-            turn.status === 'streaming' ? { ...turn, status: 'aborted' } : turn,
-          )
-          return
-        }
+        if (this.disposed || this.activeController !== controller) return
+        this.activeController = null
+        if (settled) return
         const message = error instanceof Error ? error.message : String(error)
         this.updateTurn(turnId, (turn) => ({
           ...turn,
