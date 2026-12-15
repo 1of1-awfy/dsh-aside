@@ -38,26 +38,18 @@ try {
     await draft.press('Enter')
     await page.getByText('retryLimit = 5', { exact: true }).first().waitFor({ timeout: 10000 })
     const select = async (n) => {
-      await page.evaluate((n) => {
-        const text = 'retryLimit = ' + n
-        const w = document.createTreeWalker(
-          document.querySelector('[data-chat-flow]') || document.body,
-          NodeFilter.SHOW_TEXT,
-        )
-        while (w.nextNode()) {
-          const i = w.currentNode.textContent.indexOf(text)
-          if (i < 0) continue
-          const r = new Range()
-          r.setStart(w.currentNode, i)
-          r.setEnd(w.currentNode, i + text.length)
-          const sel = window.getSelection()
-          sel.removeAllRanges()
-          sel.addRange(r)
-          w.currentNode.parentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
-          return
-        }
-        throw Error('missing text')
-      }, n)
+      const text = 'retryLimit = ' + n
+      const box = await page.getByText(text, { exact: true }).first().evaluate(el => {
+        const r = document.createRange()
+        r.selectNodeContents(el)
+        const { x, y, width, height } = r.getBoundingClientRect()
+        return { x, y: y + height / 2, width }
+      })
+      await page.mouse.move(box.x + 1, box.y)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width - 1, box.y, { steps: 12 })
+      await page.mouse.up()
+      assert.equal(await page.evaluate(() => window.getSelection()?.toString().trim()), text)
       await page.locator('[data-dsh-btw-root=capsule] button').first().click()
     }
     await select(3)

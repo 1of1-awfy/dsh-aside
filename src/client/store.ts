@@ -17,6 +17,7 @@ import {
   type BtwUsage,
   type BtwScope,
 } from '../protocol.ts'
+import { compactView, readLayout, saveLayout, type Layout } from './layout.ts'
 import type { AnchorRect, Point2D } from './selection.ts'
 import { fetchBtwStream } from './stream-client.ts'
 
@@ -57,7 +58,8 @@ export interface BtwSessionState {
   readonly turns: readonly BtwTurn[]
   readonly pendingQuotes: readonly BtwQuote[]
   readonly anchor: AnchorRect | null
-  readonly dragPos: Point2D | null
+  readonly layout: Layout
+  readonly questionDraft: string
   readonly toast: { readonly id: number; readonly message: string } | null
 }
 
@@ -175,7 +177,8 @@ export class BtwSessionStore {
     turns: [],
     pendingQuotes: [],
     anchor: null,
-    dragPos: null,
+    layout: readLayout(),
+    questionDraft: '',
     toast: null,
   }
 
@@ -238,17 +241,31 @@ export class BtwSessionStore {
 
   // ── Window lifecycle (strict floating <-> sidebar mutual exclusion) ──
 
+  private openingMode(): BtwSurfaceMode {
+    const narrow = typeof window !== 'undefined' &&
+      compactView({ width: window.innerWidth, height: window.innerHeight })
+    return this.state.layout.sidebar && this.canPinSidebar() && !narrow ? 'sidebar' : 'floating'
+  }
+
+  setQuestionDraft(questionDraft: string): void {
+    this.commit({ ...this.state, questionDraft })
+  }
+
+  setLayout(layout: Layout): void {
+    saveLayout(layout)
+    this.commit({ ...this.state, layout })
+  }
+
   /** Open the sole BTW surface (reveals sidebar if already docked, otherwise opens floating). */
   open(anchor: AnchorRect | null = null): void {
     if (this.state.mode === 'sidebar') {
       this.deps.openSidebarTab?.()
       return
     }
-    this.commit({
-      ...this.state,
-      mode: 'floating',
-      ...(this.state.mode === 'closed' ? { anchor, dragPos: null } : {}),
-    })
+    if (this.state.mode === 'floating') return
+    const mode = this.openingMode()
+    this.commit({ ...this.state, mode, anchor })
+    if (mode === 'sidebar') this.deps.openSidebarTab?.()
   }
 
   /** Toggle the BTW surface from the header button or `⌘J` without a selection. */
@@ -273,12 +290,14 @@ export class BtwSessionStore {
   }
 
   setDragPosition(pos: Point2D): void {
-    this.commit({ ...this.state, dragPos: pos })
+    this.setLayout({ ...this.state.layout, position: pos })
   }
 
   /** Switch the sole BTW conversation from floating card into the single Right Sidebar tab. */
   pinToSidebar(): void {
-    this.commit({ ...this.state, mode: 'sidebar' })
+    const layout = { ...this.state.layout, sidebar: true }
+    saveLayout(layout)
+    this.commit({ ...this.state, mode: 'sidebar', layout })
     this.deps.openSidebarTab?.()
   }
 
@@ -286,7 +305,9 @@ export class BtwSessionStore {
   popOutToFloating(closeTab?: () => void): void {
     const tabId = this.mountedSidebarTabId
     this.mountedSidebarTabId = null
-    this.commit({ ...this.state, mode: 'floating', anchor: null, dragPos: null })
+    const layout = { ...this.state.layout, sidebar: false }
+    saveLayout(layout)
+    this.commit({ ...this.state, mode: 'floating', anchor: null, layout })
     if (closeTab) {
       closeTab()
     } else if (tabId !== null) {
@@ -320,14 +341,15 @@ export class BtwSessionStore {
    */
   addQuoteToBtw(quote: BtwQuoteInput, anchor: AnchorRect | null = null): AddQuoteResult {
     const normalized = quote.text.trim()
-    const targetMode: BtwSurfaceMode = this.state.mode === 'sidebar' ? 'sidebar' : 'floating'
+    const targetMode = this.state.mode === 'closed' ? this.openingMode() : this.state.mode
 
     const reveal = (nextPending: readonly BtwQuote[]) => {
       this.commit({
         ...this.state,
         mode: targetMode,
-        pendingQuotes: nextPending,
-        ...(this.state.mode === 'closed' ? { anchor, dragPos: null } : {}),
+        // Repeated / overflow selections also return focus to the composer.
+        pendingQuotes: [...nextPending],
+        ...(this.state.mode === 'closed' || !this.state.anchor ? { anchor } : {}),
       })
       if (targetMode === 'sidebar') {
         this.deps.openSidebarTab?.()
@@ -380,6 +402,7 @@ export class BtwSessionStore {
     this.commit({
       ...this.state,
       turns: [],
+      questionDraft: '',
       pendingQuotes: [],
     })
   }
@@ -416,6 +439,7 @@ export class BtwSessionStore {
     this.commit({
       ...this.state,
       pendingQuotes: [],
+      questionDraft: '',
       turns: [...this.state.turns, newTurn],
     })
 

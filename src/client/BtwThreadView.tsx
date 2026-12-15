@@ -51,14 +51,13 @@ export function BtwThreadView({
   onEscapeEmpty,
 }: BtwThreadViewProps) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  const [input, setInput] = useState('')
+  const input = state.questionDraft
   const [expandedQuotes, setExpandedQuotes] = useState<Readonly<Record<string, boolean>>>({})
   const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null)
   const [insertedTurnId, setInsertedTurnId] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const stickToBottomRef = useRef(true)
-  const prevPendingCountRef = useRef(state.pendingQuotes.length)
 
   const { turns, pendingQuotes } = state
   const isStreaming = turns.some((turn) => turn.status === 'streaming')
@@ -77,16 +76,14 @@ export function BtwThreadView({
 
   // Focus composer on mount when requested, or whenever a new highlight is queued via "追问".
   useEffect(() => {
-    const addedQuote = pendingQuotes.length > prevPendingCountRef.current
-    prevPendingCountRef.current = pendingQuotes.length
-    if (!autoFocus && !addedQuote) return
+    if (!autoFocus && !pendingQuotes.length) return
     const el = textareaRef.current
     if (!el) return
     const raf = requestAnimationFrame(() => {
       el.focus()
     })
     return () => cancelAnimationFrame(raf)
-  }, [autoFocus, pendingQuotes.length])
+  }, [autoFocus, pendingQuotes])
 
   useEffect(() => {
     const el = textareaRef.current
@@ -113,12 +110,11 @@ export function BtwThreadView({
     if (!trimmed || isStreaming || store.needsSelection()) return
     stickToBottomRef.current = true
     store.submitQuestion(trimmed)
-    setInput('')
   }, [input, isStreaming, store])
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.nativeEvent.isComposing) return
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
         handleSubmit()
@@ -415,6 +411,7 @@ export function BtwThreadView({
       <div className="dsh-btw-composer">
         <textarea
           ref={textareaRef}
+          aria-label={t('composer.placeholder')}
           className="dsh-btw-textarea"
           rows={1}
           value={input}
@@ -425,7 +422,7 @@ export function BtwThreadView({
                 ? t('composer.followUpPlaceholder')
                 : t('composer.placeholder')
           }
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => store.setQuestionDraft(e.target.value)}
           onKeyDown={handleKeyDown}
         />
         {isStreaming ? (

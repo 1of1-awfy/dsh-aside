@@ -145,55 +145,42 @@ export function computeCapsulePosition(
   return { x: Math.round(x), y: Math.round(y) }
 }
 
-/**
- * Compute initial viewport-clamped coordinates for the floating BTW card.
- * When anchored to highlighted text, places the card directly below or above the excerpt;
- * when invoked via `/btw` or header button, anchors neatly near the bottom-right.
- */
+/** Keep the selected line and the following line available for another drag. */
 export function computeFloatingCardPosition(
   anchor: AnchorRect | null,
-  card: { readonly width: number; readonly height: number },
-  viewport: { readonly width: number; readonly height: number },
+  card: { width: number; height: number },
+  viewport: { width: number; height: number },
 ): Point2D {
-  const margin = 16
+  const right = viewport.width - card.width
+  const bottom = viewport.height - card.height
+  if (!anchor) return clampCardPosition({ x: right - 24, y: bottom - 96 }, card, viewport)
+
+  // Use the far edge so that subsequent lines of unequal length remain readable.
   const gap = 12
-
-  if (anchor === null) {
-    const x = Math.max(margin, viewport.width - card.width - 24)
-    const y = Math.max(margin, viewport.height - card.height - 96)
-    return { x: Math.round(x), y: Math.round(y) }
+  const y = anchor.top - 56
+  if (right - 16 >= anchor.right + gap) {
+    return clampCardPosition({ x: right - 16, y }, card, viewport)
   }
-
-  const desiredX = anchor.left + anchor.width / 2 - card.width / 2
-  const x = Math.max(margin, Math.min(viewport.width - card.width - margin, desiredX))
-
-  const spaceBelow = viewport.height - anchor.bottom - margin
-  const spaceAbove = anchor.top - margin
-
-  let y: number
-  if (spaceBelow >= Math.min(card.height, 300) || spaceBelow >= spaceAbove) {
-    y = Math.min(viewport.height - card.height - margin, anchor.bottom + gap)
-  } else {
-    y = Math.max(margin, anchor.top - card.height - gap)
+  if (anchor.left >= card.width + gap + 16) {
+    return clampCardPosition({ x: 16, y }, card, viewport)
   }
-
-  return { x: Math.round(x), y: Math.round(Math.max(margin, y)) }
+  const above = anchor.top - gap - card.height
+  const below = anchor.bottom + Math.max(56, anchor.height * 2) + gap
+  return clampCardPosition({
+    x: right / 2,
+    y: above >= 8 || (below > bottom - 8 && anchor.top > viewport.height - anchor.bottom)
+      ? 8 : bottom - 8,
+  }, card, viewport)
 }
 
-/**
- * Clamp a dragged floating card position so its header stays reachable inside the viewport.
- */
+/** Keep the complete surface reachable even after a viewport change. */
 export function clampCardPosition(
   point: Point2D,
-  card: { readonly width: number; readonly height: number },
-  viewport: { readonly width: number; readonly height: number },
+  card: { width: number; height: number },
+  viewport: { width: number; height: number },
 ): Point2D {
-  const minX = -Math.max(0, card.width - 120)
-  const maxX = Math.max(12, viewport.width - 120)
-  const minY = 10
-  const maxY = Math.max(10, viewport.height - 64)
   return {
-    x: Math.round(Math.max(minX, Math.min(maxX, point.x))),
-    y: Math.round(Math.max(minY, Math.min(maxY, point.y))),
+    x: Math.max(8, Math.min(Math.round(point.x), viewport.width - card.width - 8)),
+    y: Math.max(8, Math.min(Math.round(point.y), viewport.height - card.height - 8)),
   }
 }

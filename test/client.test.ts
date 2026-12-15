@@ -76,8 +76,8 @@ describe('Selection extraction & geometry helpers', () => {
       { width: 468, height: 440 },
       { width: 1280, height: 800 },
     )
-    expect(clamped.y).toBe(10)
-    expect(clamped.x).toBe(-(468 - 120))
+    expect(clamped.y).toBe(8)
+    expect(clamped.x).toBe(8)
   })
 
   it('ignores selections inside composer or BTW overlay and accepts transcript selections', () => {

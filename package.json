@@ -1,7 +1,7 @@
 {
   "name": "dsh-aside",
   "description": "DeepSeek Harness /btw & inline text-selection side-question plugin: highlight text in chat to Ask BTW in an isolated floating/sidebar thread or Quote directly to the main composer.",
-  "version": "0.2.0-rc.1",
+  "version": "0.2.0-rc.2",
   "repository": {
     "type": "git",
     "url": "https://github.com/Skitre/dsh-aside.git"
