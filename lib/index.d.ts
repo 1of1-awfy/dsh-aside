@@ -4,8 +4,7 @@
  * Mounts:
  * 1. Carrier-neutral authenticated SSE endpoint `POST /api/dsh-aside/stream`
  *    on `ctx.connection.fetch` (works in both `dsh web` and Electron Desktop).
- * 2. Host `/btw <question>` slash command on `ctx.commands` (works in Web, TUI,
- *    and headless sessions; Web UI decorates bare `/btw` to open the BTW surface).
+ * 2. A registered /btw command and an explicit one-shot headless overlay.
  *
  * @module dsh-aside
  */
@@ -159,6 +158,8 @@ export declare function runBtwOnce(ctx: Context, request: BtwStreamRequest, conf
 export declare const name = "dsh-aside";
 export declare const inject: string[];
 export interface Config {
+  /** Only set by the optional overlay that replaces the stock one-shot runner. */
+  asideOnly?: boolean;
   /** Optional provider override for BTW calls (falls back to current session model). */
   provider?: string;
   /** Optional model override for BTW calls (must be set together with `provider`). */

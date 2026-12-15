@@ -1,7 +1,7 @@
 {
   "name": "dsh-aside",
   "description": "DeepSeek Harness /btw & inline text-selection side-question plugin: highlight text in chat to Ask BTW in an isolated floating/sidebar thread or Quote directly to the main composer.",
-  "version": "0.1.0",
+  "version": "0.2.0-rc.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/Skitre/dsh-aside.git"
@@ -24,13 +24,14 @@
   },
   "files": [
     "lib",
+    "headless-aside.yml",
     "cordis.patch.yml",
     "README.md"
   ],
   "scripts": {
     "build": "tsdown",
     "dev": "tsdown --watch",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json && tsc -p tsconfig.tests.json",
     "test": "vitest run",
     "coverage": "vitest run --coverage && node scripts/check-coverage.mjs",
     "browser": "node scripts/browser.mjs",

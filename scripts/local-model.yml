@@ -1,0 +1,5 @@
+# Only use with a disposable test profile and synthetic messages.
+- id: llm-deepseek
+  config:
+    baseURL: http://127.0.0.1:49378
+    apiKeyEnv: DSH_ASIDE_TEST_KEY

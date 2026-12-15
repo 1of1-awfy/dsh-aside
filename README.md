@@ -1,65 +1,63 @@
-# dsh-aside
+# dsh-aside · 旁路追问
 
-DeepSeek Harness（DSH）的 **`/btw` 旁白 + 划词追问 / 引用** 交互式插件：在对话中划词选中任意段落或代码，即可一键把内容引用到隔离的 BTW 旁路追问，或直接引用回主对话框——**不打断正在运行的主 Agent、不污染主会话上下文**。
+在 DSH Web 中选取一段或多段原文，单独讨论，确认后将答案放回主草稿。默认读取主会话上下文。希望限制发送范围时，在提问前选 **仅选中片段**。该模式不读取主会话，首次提问必须附选文。
 
-![dsh-aside 交互演示](docs/demo.gif)
+本分支基于 [Skitre/dsh-aside](https://github.com/Skitre/dsh-aside) 开发。以下动图来自上游旧版。新控件、验证方法与限制见[验收手册](docs/VERIFY.zh-CN.md)。
 
-## 核心特性
+![上游划词演示](docs/demo.gif)
 
-1. **极简划词双按钮胶囊（「追问」与「引用」）**
-   - **`追问`（`⌘J` / `Ctrl+J`）**：将选中文本引用到当前会话唯一的 BTW 旁路对话（支持连续划多处片段按 `#1`、`#2`… 叠加到待发引用栏，单轮最多 8 处、自动去重，可单条移除或一键清空），并自动打开或定位到当前 BTW 窗口。
-   - **`引用`**：将选中文本直接以 Markdown 引用块（`> ...`）填入主对话框草稿并聚焦输入框（不自动发送，也不打开 BTW）。
-2. **单 BTW 对话 + 浮窗 / 右侧边栏严格互斥**
-   - 每个主会话同时只存在**唯一一个 BTW 旁路对话**，且**浮窗与右侧边栏页签严格互斥**，屏幕上最多只会显示一个 BTW 窗口：
-     - 浮窗点 **「钉到右侧边栏」** → 自动关闭浮窗，切换到唯一的原生右侧边栏 BTW 页签。
-     - 右侧边栏点 **「浮窗打开」** → 自动关闭侧边栏页签，切回浮窗模式。
-     - 停靠在右侧边栏时继续划词点 **「追问」** → 直接把引用加入侧边栏 BTW 对话中，不会额外弹出浮窗。
-   - 顶栏自带 **「清空 / 新开 BTW」** 按钮，一键重置旁路对话。
-3. **隔离旁路多轮追问 & 双向联动**
-   - 支持流式输出思考过程（可折叠）+ 原生 Markdown / 代码块高亮、多轮追问、停止生成与错误重试，全程**不写入主 session log、不挂工具（纯只读）**。
-   - 每条回答都提供 **「填入主输入框」**（不自动发送，可继续编辑）与 **「复制」** 按钮。
-4. **完整 `/btw` 能力（Web + Desktop + CLI）**
-   - Web / 桌面端：输入 `/btw`、按 `⌘J` / `Ctrl+J` 或点击会话顶栏的 `BTW` 按钮即可唤出或收起；通过 carrier-neutral 的 `/api/dsh-aside/stream` SSE 接口同时兼容 `dsh web` 与 `DeepSeek Harness.app`。
-   - CLI / Headless：支持 `/btw <问题>` 命令直接执行无污染旁路问答。
+## 安装与第一次提问
 
-## 安装
+开发与验收采用 Node 24、pnpm 11.25.0 和 DeepSeek Harness 0.2.2-rc.5。安装前确认已配置 DSH 的可用模型。PowerShell 示例使用固定提交打包，启动时不需要开发服务器。将 SHA 换成要验收的完整提交号。每次测试用单独的 DSH_HOME，避免干扰已有配置。
 
-### 直接从 GitHub 安装
-
-```bash
-dsh plugin --profile web add github:Skitre/dsh-aside
+```powershell
+git clone --branch feat/aside-quality https://github.com/POWERRRRRRRR/dsh-aside.git
+Set-Location dsh-aside
+git switch --detach <SHA>
+$env:DSH_HOME = Join-Path $env:TEMP ("aside-" + [guid]::NewGuid())
+$pkg = npm pack --silent --ignore-scripts --pack-destination $env:TEMP
+$archive = Join-Path $env:TEMP $pkg
+dsh plugin --profile web add -w "$archive"
+dsh web
 ```
 
-### 本地开发安装
+1. 打开对话，选中一段文本，点「追问」。也可按 Ctrl+J、点击顶栏 BTW 或输入裸 `/btw`。
+2. 选择「主对话与选文」或「仅选中片段」，输入问题。切换范围需要确认清空已有旁路历史，待发选文保留。侧栏与浮窗共用一份记录。
+3. 「引用」直接插入选文。「填入主输入框」附上回答。两者均保留原草稿，需用户自行发送。
 
-```bash
-git clone https://github.com/Skitre/dsh-aside.git
-cd dsh-aside
-pnpm install
+## 命令行旁路
+
+在上面的仓库目录继续执行。使用附带的启动配置，专门替换本次运行的普通任务入口。
+
+```powershell
+dsh plugin --profile headless add -w "$archive"
+dsh headless --patch ./headless-aside.yml "/btw 如何比较两次重试？"
+```
+
+**不要省略 `--patch`。** 0.2.2-rc.5 的默认 headless 会把整行交给普通 Agent，可能使用工具。专用入口接受 `/btw <问题>`，空问题返回用法和退出码 1。默认无主历史，指定已有 `--session-id` 时只读该会话。命令行参数可能出现在终端历史中。其他宿主若通过命令注册表执行，可自行记录命令生命周期和结果。Web 旁路与专用 Headless 入口直接调用引擎。
+
+## 停用与卸载
+
+先停止测试进程。临时停用 Web 时用独立的覆盖文件启动。恢复时去掉此参数。卸载后重新启动正常 Web，确认原会话仍可使用。
+
+```powershell
+$off = Join-Path $env:DSH_HOME 'aside-off.yml'
+@('- id: dsh-aside', '  disabled: true') | Set-Content -Encoding utf8 $off
+dsh web --patch "$off"
+# 停止后恢复
+dsh web
+# 停止后卸载
+dsh plugin --profile web remove -w dsh-aside
+dsh plugin --profile headless remove -w dsh-aside
+```
+
+## 开发与复验
+
+```powershell
+pnpm install --frozen-lockfile --ignore-scripts
 pnpm run check
-
-# 链接到本地 web profile
-dsh plugin --profile web add -w "$(pwd)"
+pnpm run coverage
+pnpm run browser
 ```
 
-## 可选配置（独立快模型）
-
-默认自动复用当前会话正在使用的模型（零配置）。如需在 `cordis.patch.yml` 中为 `/btw` 单独指定模型或上下文长度：
-
-```yaml
-- id: dsh-aside
-  config:
-    provider: deepseek-official
-    model: deepseek-chat
-    maxContextChars: 32000
-    maxOutputTokens: 2048
-```
-
-## 开发脚本
-
-```bash
-pnpm run typecheck   # 双端 TypeScript 严格类型检查
-pnpm run build       # 构建 Host (ESM) 与 Client (Lazy-CJS) 产物
-pnpm run test        # 运行 Vitest 单元与集成测试
-pnpm run check       # 全量校验（typecheck + build + test）
-```
+浏览器用例需要本机 Chrome，亦可用 `CHROMIUM_PATH` 指向 Chromium。真实宿主与本地模型替身的用法见[验收手册](docs/VERIFY.zh-CN.md)。[架构、配置与决策](docs/DESIGN.zh-CN.md) · [35 项标准](docs/ACCEPTANCE.zh-CN.md) · [空白记录表](docs/ACCEPTANCE-RESULTS.template.csv)。
