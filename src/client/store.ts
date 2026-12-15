@@ -15,6 +15,7 @@ import {
   type BtwSelectionPayload,
   type BtwStreamEvent,
   type BtwUsage,
+  type BtwScope,
 } from '../protocol.ts'
 import type { AnchorRect, Point2D } from './selection.ts'
 import { fetchBtwStream } from './stream-client.ts'
@@ -51,6 +52,7 @@ export interface BtwTurn {
 export type BtwSurfaceMode = 'closed' | 'floating' | 'sidebar'
 
 export interface BtwSessionState {
+  readonly scope: BtwScope
   readonly mode: BtwSurfaceMode
   readonly turns: readonly BtwTurn[]
   readonly pendingQuotes: readonly BtwQuote[]
@@ -168,6 +170,7 @@ export class BtwSessionStore {
   private disposed = false
 
   private state: BtwSessionState = {
+    scope: 'conversation',
     mode: 'closed',
     turns: [],
     pendingQuotes: [],
@@ -381,9 +384,20 @@ export class BtwSessionStore {
     })
   }
 
+  setScope(scope: BtwScope): void {
+    if (scope === this.state.scope) return
+    this.stop()
+    this.commit({ ...this.state, scope, turns: [], toast: null })
+  }
+
+  needsSelection(): boolean {
+    return this.state.scope === 'selection' && !this.state.pendingQuotes.length &&
+      !this.state.turns.some(turn => turn.status === 'done')
+  }
+
   submitQuestion(question: string): void {
     const trimmed = question.trim()
-    if (trimmed.length === 0) return
+    if (!trimmed || this.needsSelection() || this.disposed) return
 
     this.stop()
     const priorHistory = buildFollowUpHistory(this.state.turns)
@@ -438,7 +452,10 @@ export class BtwSessionStore {
     const controller = new AbortController()
     this.activeController = controller
 
-    const selections = toSelectionPayloads(quotes)
+    const scope = this.state.scope
+    const selections = scope === 'selection'
+      ? quotes.map(({ text }) => ({ text }))
+      : toSelectionPayloads(quotes)
 
     let settled = false
     const handleEvent = (event: BtwStreamEvent) => {
@@ -491,6 +508,7 @@ export class BtwSessionStore {
     fetchBtwStream(
       {
         sessionId: this.sessionId,
+        scope,
         question,
         ...(selections.length === 1 ? { selection: selections[0] } : {}),
         ...(selections.length > 0 ? { selections } : {}),

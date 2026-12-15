@@ -110,7 +110,7 @@ export function BtwThreadView({
 
   const handleSubmit = useCallback(() => {
     const trimmed = input.trim()
-    if (trimmed.length === 0 || isStreaming) return
+    if (!trimmed || isStreaming || store.needsSelection()) return
     stickToBottomRef.current = true
     store.submitQuestion(trimmed)
     setInput('')
@@ -395,6 +395,23 @@ export function BtwThreadView({
         </div>
       )}
 
+      <div className="dsh-btw-scope">
+        <span>{t('scope.title')}</span>
+        <div role="group" aria-label={t('scope.title')}>
+          {(['conversation', 'selection'] as const).map(scope => (
+            <button type="button" key={scope} aria-pressed={scope === state.scope}
+              onClick={() => {
+                if (scope === state.scope) return
+                if (!turns.length || window.confirm(t('scope.confirm'))) store.setScope(scope)
+              }}>
+              {scope === 'selection' ? t('scope.selection') : t('scope.conversation')}
+            </button>
+          ))}
+        </div>
+        {state.scope === 'selection' && <small role="status">
+          {store.needsSelection() ? t('scope.required') : t('scope.hint')}
+        </small>}
+      </div>
       <div className="dsh-btw-composer">
         <textarea
           ref={textareaRef}
@@ -427,7 +444,7 @@ export function BtwThreadView({
             className="dsh-btw-submit-btn"
             aria-label={t('composer.send')}
             title={t('composer.send')}
-            disabled={input.trim().length === 0}
+            disabled={input.trim().length === 0 || store.needsSelection()}
             onClick={handleSubmit}
           >
             <SendIcon size={15} />

@@ -527,6 +527,20 @@ const CSS_TEXT = `
 
 /* ── Composer Input ─────────────────────────────────────────────────── */
 
+.dsh-btw-scope {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  padding:8px 12px; gap:6px; font-size:12px; flex-shrink:0;
+}
+.dsh-btw-scope > div {display:flex; padding:3px; border-radius:10px; background:rgba(128,128,128,.12)}
+.dsh-btw-scope button {
+  font:inherit; cursor:pointer; color:inherit; background:transparent;
+  border:none; border-radius:7px; padding:5px 8px;
+}
+.dsh-btw-scope button[aria-pressed="true"] {
+  background:var(--dsw-alias-bg-base, #fff); color:var(--dsw-alias-label-primary, #1e3456);
+  font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.13);
+}
+.dsh-btw-scope small {flex-basis:100%; font-size:11px; opacity:.85}
 .dsh-btw-composer {
   display: flex;
   align-items: flex-end;

@@ -216,8 +216,10 @@ export function buildBtwPrompt(
   route: ResolvedBtwRoute,
   maxContextChars: number,
 ): { readonly system: string; readonly messages: Message[] } {
-  const transcript = formatSessionTranscript(snapshot.messages, maxContextChars)
-  const selections = resolveRequestSelections(request)
+  const limited = request.scope === 'selection'
+  const transcript = limited ? '' : formatSessionTranscript(snapshot.messages, maxContextChars)
+  const excerpts = resolveRequestSelections(request)
+  const selections: readonly BtwSelectionPayload[] = limited ? excerpts.map(({ text }) => ({ text })) : excerpts
   const effectivePreset = request.preset ?? selections[0]?.preset
   const isFollowUp = (request.history?.length ?? 0) > 0
 
@@ -230,7 +232,7 @@ export function buildBtwPrompt(
     '- Use crisp Markdown formatting when helpful.',
   ]
 
-  if (snapshot.cwd) {
+  if (!limited && snapshot.cwd) {
     systemParts.push(`\nWorkspace directory: ${snapshot.cwd}`)
   }
 
@@ -414,7 +416,11 @@ export async function* streamBtw(
   config: BtwEngineConfig,
   signal?: AbortSignal,
 ): AsyncGenerator<BtwStreamEvent, void, void> {
-  const snapshot = await loadSessionSnapshot(ctx, request.sessionId, signal)
+  signal?.throwIfAborted()
+  // Avoid even reading the main conversation when the user chose excerpts only.
+  const snapshot = request.scope === 'selection'
+    ? { messages: [] }
+    : await loadSessionSnapshot(ctx, request.sessionId, signal)
   const route = await resolveBtwRoute(ctx, snapshot, config)
   const { system, messages } = buildBtwPrompt(snapshot, request, route, config.maxContextChars)
 

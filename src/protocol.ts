@@ -26,7 +26,10 @@ export interface BtwHistoryTurn {
   readonly quotes?: readonly string[]
 }
 
+export type BtwScope = 'conversation' | 'selection'
+
 export interface BtwStreamRequest {
+  readonly scope?: BtwScope
   readonly sessionId: string
   readonly question: string
   /** Single highlighted excerpt (kept for backwards compatibility). */
@@ -141,6 +144,10 @@ export function parseBtwStreamRequest(raw: unknown): ParseBtwRequestResult {
     return { ok: false, message: `question exceeds maximum length (${MAX_QUESTION_CHARS}).` }
   }
 
+  const scope = raw['scope']
+  if (scope !== undefined && scope !== 'conversation' && scope !== 'selection') {
+    return { ok: false, message: 'Unsupported context scope.' }
+  }
   let selection: BtwSelectionPayload | undefined
   if (raw['selection'] !== undefined) {
     const parsed = parseSelectionItem(raw['selection'], 'selection')
@@ -197,9 +204,13 @@ export function parseBtwStreamRequest(raw: unknown): ParseBtwRequestResult {
     }
   }
 
+  if (scope === 'selection' && !selection && !selections?.length && !history?.length) {
+    return { ok: false, message: 'Select an excerpt before asking.' }
+  }
   return {
     ok: true,
     value: {
+      ...(scope ? { scope } : {}),
       sessionId,
       question,
       ...(selection !== undefined ? { selection } : {}),

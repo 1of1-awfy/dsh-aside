@@ -33,6 +33,7 @@ export {
   resolveRequestSelections,
   type BtwHistoryTurn,
   type BtwPresetId,
+  type BtwScope,
   type BtwSelectionPayload,
   type BtwStreamEvent,
   type BtwStreamRequest,
