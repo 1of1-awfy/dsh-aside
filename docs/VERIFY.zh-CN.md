@@ -17,7 +17,7 @@
 
 1. 终端一运行 `node scripts/model-fixture.mjs`，仅在本机 49378 端口提供测试响应。确认输出 Fixture ready。
 2. 终端二设置 `$env:DSH_ASIDE_TEST_KEY='local-fixture-only'`。用 `dsh web --patch ./scripts/local-model.yml --dump-config` 确认 llm-deepseek 指向 127.0.0.1:49378。运行 `dsh web --patch ./scripts/local-model.yml --no-open --host 127.0.0.1 --port 0`。
-3. 终端三把打印的地址赋给 `$env:ASIDE_TEST_URL`，运行 `node scripts/web-smoke.mjs 1`。用 2、3 再跑两轮。脚本在新浏览器会话中选择原文、提问、追问、切换侧栏、停止并重试、回填草稿。截图仅在本地 artifacts 目录。检查模型进程记录的旁路工具数、测试标记、请求顺序。模型响应固定，不能据此判断回答质量。
+3. 终端三把宿主打印的完整本地启动地址（含临时认证部分，不要分享、提交或写入证据）赋给 `$env:ASIDE_TEST_URL`，运行 `node scripts/web-smoke.mjs 1`。用 2、3 再跑两轮。脚本在新浏览器会话中选择原文、提问、追问、切换侧栏、停止并重试、回填草稿。截图仅在本地 artifacts 目录。检查模型进程记录的旁路工具数、测试标记、请求顺序。模型响应固定，不能据此判断回答质量。
 4. 终端二停止 Web，运行 `dsh headless --patch ./scripts/local-model.yml --patch ./headless-aside.yml "/btw TEST_HEADLESS"`。输出应为包含 3、5 和差值 2 的回答，旁路工具为 0。空问题应返回用法且模型没有新增请求。
 5. 按 README 验证停用、恢复和卸载。保留原会话测试词并核对。终止本地测试服务器。回退时从已验证的旧 SHA 重新打包安装，避免覆盖个人配置。
 
