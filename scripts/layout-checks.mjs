@@ -5,6 +5,7 @@ export async function askFrom(page, index) {
   const el = page.locator('[data-chat-flow] b').nth(index)
   const box = await el.boundingBox()
   const y = box.y + box.height / 2
+  assert.ok(y > 0 && y < page.viewportSize().height, 'Offscreen fixture: '+JSON.stringify(box))
   await page.mouse.move(box.x + 1, y)
   await page.mouse.down()
   await page.mouse.move(box.x + box.width - 1, y, { steps: 12 })

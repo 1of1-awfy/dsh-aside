@@ -21,7 +21,9 @@ try {
       await page.goto("http://fixture.test/")
       await page.setContent(`<!doctype html><html lang="zh"><style>
         body{font:16px system-ui;padding:36px;color:#172554}
-        textarea{width:360px} #side{width:420px;height:570px}
+        textarea{width:360px}
+        #side{position:fixed;right:10px;top:54px;width:420px;height:570px}
+        #header{position:fixed;right:10px;top:8px}
         [data-chat-flow]{max-width:400px}
       </style><main data-chat-flow><p>UNSELECTED <b>retryLimit = 3</b></p><p><b>retryLimit = 5</b></p>${Array.from({length:7},(_,i)=>`<p><b>extra line ${i}</b></p>`).join("")}</main>
       <div data-composer-card><textarea>Draft</textarea></div>
@@ -152,8 +154,10 @@ try {
       await input.waitFor()
       await page.keyboard.press('Control+j')
       await input.waitFor({ state: 'hidden' })
+      const startScroll = await page.evaluate(() => scrollY)
       await askFrom(page,0)
       await askFrom(page,1)
+      assert.equal(await page.evaluate(() => scrollY), startScroll)
       await page.keyboard.insertText('拼音')
       assert.equal(await input.inputValue(), '拼音')
       await input.dispatchEvent('keydown',{key:'Enter',isComposing:true})
