@@ -1,0 +1,7 @@
+# Pass only to the headless profile with --patch. Never forward /btw to the normal agent.
+- id: headless-runner
+  disabled: true
+- id: dsh-aside
+  inject: [headlessStartup]
+  config:
+    asideOnly: true

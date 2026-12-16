@@ -182,3 +182,11 @@ export function TrashIcon(props: IconProps) {
     </Svg>
   )
 }
+
+export function LayoutIcon(props: IconProps) {
+  return <Svg {...props}><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M9 3v10M4 6h2M4 9h2" /></Svg>
+}
+
+export function GripIcon(props: IconProps) {
+  return <Svg {...props}><path d="M4 13l9-9m-4 9 4-4" /></Svg>
+}

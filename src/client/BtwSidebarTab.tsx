@@ -73,7 +73,7 @@ export function BtwSidebarTab({ useTabInfo, t: slotT, store }: BtwSidebarTabProp
   }, [tabId, tabSignal, store])
 
   const streaming = state.turns.some((turn) => turn.status === 'streaming')
-  const hasContent = state.turns.length > 0 || state.pendingQuotes.length > 0
+  const hasContent = state.turns.length > 0 || state.pendingQuotes.length > 0 || Boolean(state.questionDraft)
 
   const headerLabel =
     state.turns.length > 0
