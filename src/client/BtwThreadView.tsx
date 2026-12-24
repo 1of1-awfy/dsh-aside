@@ -28,6 +28,7 @@ import {
 } from './icons.tsx'
 import type { TranslateFn } from './locales.ts'
 import type { BtwSessionStore, BtwTurn } from './store.ts'
+import { QuickActions } from './QuickActions.tsx'
 
 export interface BtwThreadViewProps {
   readonly store: BtwSessionStore
@@ -93,6 +94,11 @@ export function BtwThreadView({
   }, [input])
 
   useEffect(() => {
+    // New turns can originate from the selection toolbar as well as the composer.
+    stickToBottomRef.current = true
+  }, [turns.length])
+
+  useEffect(() => {
     const el = scrollRef.current
     if (!el || !stickToBottomRef.current) return
     el.scrollTop = el.scrollHeight
@@ -108,7 +114,6 @@ export function BtwThreadView({
   const handleSubmit = useCallback(() => {
     const trimmed = input.trim()
     if (!trimmed || isStreaming || store.needsSelection()) return
-    stickToBottomRef.current = true
     store.submitQuestion(trimmed)
   }, [input, isStreaming, store])
 
@@ -339,6 +344,7 @@ export function BtwThreadView({
               {t('quote.pendingLabel')}
               {pendingQuotes.length > 1 ? ` (${pendingQuotes.length})` : ''}
             </span>
+            <QuickActions store={store} t={t} />
             {pendingQuotes.length > 1 && (
               <button
                 type="button"

@@ -1,5 +1,5 @@
 // Exercise the actual shipped bundle with synthetic slots and a deterministic SSE transport.
-import { askFrom, checkLayout } from './layout-checks.mjs'
+import { askFrom, checkLayout, checkQuickActions } from './layout-checks.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -146,6 +146,11 @@ try {
     const button = (name) => page.getByRole('button', { name, exact: true })
     const output = page.locator('output')
     try {
+      if (round === 1) {
+        await checkQuickActions(page)
+        await page.evaluate(() => localStorage.removeItem('dsh-aside.layout.v1'))
+        await reload()
+      }
       await page.locator('#header button').first().click()
       await input.waitFor()
       await page.keyboard.press('Escape')

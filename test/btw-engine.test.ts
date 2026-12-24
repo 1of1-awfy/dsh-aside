@@ -95,6 +95,7 @@ describe('formatSessionTranscript & buildBtwPrompt', () => {
       {
         sessionId: 's1',
         question: '那这里这个 FinalizationRegistry 呢？',
+        preset: 'deep-dive',
         selections: [{ text: 'new FinalizationRegistry(cb)' }],
         history: [
           { role: 'user', text: '对比 #1 和 #2', quotes: ['new WeakMap()', 'new Map()'] },
@@ -106,6 +107,9 @@ describe('formatSessionTranscript & buildBtwPrompt', () => {
     )
 
     expect(followUpPrompt.messages).toHaveLength(3)
+    expect(followUpPrompt.system).toContain('Provide a structured deep dive')
+    expect(followUpPrompt.system).not.toContain('FinalizationRegistry')
+    expect(followUpPrompt.system).not.toContain('Compare and contrast')
     const firstUserBlock = followUpPrompt.messages[0]?.content[0]
     const currentUserBlock = followUpPrompt.messages[2]?.content[0]
     expect(firstUserBlock?.type === 'text' && firstUserBlock.text).toContain('new WeakMap()')

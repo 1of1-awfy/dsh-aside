@@ -12,6 +12,7 @@
 import {
   MAX_SELECTIONS,
   type BtwHistoryTurn,
+  type BtwPresetId,
   type BtwSelectionPayload,
   type BtwStreamEvent,
   type BtwUsage,
@@ -37,6 +38,7 @@ export type BtwTurnStatus = 'streaming' | 'done' | 'aborted' | 'error'
 export interface BtwTurn {
   readonly id: string
   readonly question: string
+  readonly preset?: BtwPresetId
   /** Excerpts attached specifically to this turn (0, 1, or multiple stacked highlights). */
   readonly quotes: readonly BtwQuote[]
   readonly reasoning: string
@@ -335,40 +337,29 @@ export class BtwSessionStore {
 
   // ── Selection actions ("追问" -> BTW, "引用" -> Main Composer) ───────
 
-  /**
-   * Action 1 ("追问"): Add highlighted text to the sole BTW conversation's pending quotes
-   * and reveal/focus whichever BTW surface is active (sidebar if docked, else floating).
-   */
+  /** Use the same deduplication and limit when previewing and adding a selection. */
+  previewQuote(quote: BtwQuoteInput): AddQuoteResult {
+    const quotes = this.state.pendingQuotes
+    const text = quote.text.trim()
+    if (quotes.some((q) => q.text === text)) return { status: 'duplicate', count: quotes.length }
+    if (quotes.length >= MAX_SELECTIONS) return { status: 'limit', count: MAX_SELECTIONS }
+    return { status: 'added', count: quotes.length + 1 }
+  }
+
   addQuoteToBtw(quote: BtwQuoteInput, anchor: AnchorRect | null = null): AddQuoteResult {
-    const normalized = quote.text.trim()
-    const targetMode = this.state.mode === 'closed' ? this.openingMode() : this.state.mode
-
-    const reveal = (nextPending: readonly BtwQuote[]) => {
-      this.commit({
-        ...this.state,
-        mode: targetMode,
-        // Repeated / overflow selections also return focus to the composer.
-        pendingQuotes: [...nextPending],
-        ...(this.state.mode === 'closed' || !this.state.anchor ? { anchor } : {}),
-      })
-      if (targetMode === 'sidebar') {
-        this.deps.openSidebarTab?.()
-      }
-    }
-
-    if (this.state.pendingQuotes.some((q) => q.text === normalized)) {
-      reveal(this.state.pendingQuotes)
-      return { status: 'duplicate', count: this.state.pendingQuotes.length }
-    }
-
-    if (this.state.pendingQuotes.length >= MAX_SELECTIONS) {
-      reveal(this.state.pendingQuotes)
-      return { status: 'limit', count: this.state.pendingQuotes.length }
-    }
-
-    const nextPending = [...this.state.pendingQuotes, toBtwQuote(quote)]
-    reveal(nextPending)
-    return { status: 'added', count: nextPending.length }
+    const result = this.previewQuote(quote)
+    const mode = this.state.mode === 'closed' ? this.openingMode() : this.state.mode
+    // Repeated / overflow selections also return focus to the composer.
+    const pendingQuotes = [...this.state.pendingQuotes]
+    if (result.status === 'added') pendingQuotes.push(toBtwQuote(quote))
+    this.commit({
+      ...this.state,
+      mode,
+      pendingQuotes,
+      ...(this.state.mode === 'closed' || !this.state.anchor ? { anchor } : {}),
+    })
+    if (mode === 'sidebar') this.deps.openSidebarTab?.()
+    return result
   }
 
   /**
@@ -418,9 +409,10 @@ export class BtwSessionStore {
       !this.state.turns.some(turn => turn.status === 'done')
   }
 
-  submitQuestion(question: string): void {
+  submitQuestion(question: string, preset?: BtwPresetId): void {
     const trimmed = question.trim()
     if (!trimmed || this.needsSelection() || this.disposed) return
+    if (preset && (!this.state.pendingQuotes.length || this.state.turns.some(t => t.status === 'streaming'))) return
 
     this.stop()
     const priorHistory = buildFollowUpHistory(this.state.turns)
@@ -429,6 +421,7 @@ export class BtwSessionStore {
     const newTurn: BtwTurn = {
       id: makeId('turn'),
       question: trimmed,
+      ...(preset ? { preset } : {}),
       quotes: turnQuotes,
       reasoning: '',
       answer: '',
@@ -439,11 +432,12 @@ export class BtwSessionStore {
     this.commit({
       ...this.state,
       pendingQuotes: [],
-      questionDraft: '',
+      // Quick actions send their own question. Leave any unfinished draft alone.
+      questionDraft: preset ? this.state.questionDraft : '',
       turns: [...this.state.turns, newTurn],
     })
 
-    this.runStream(newTurn.id, trimmed, turnQuotes, priorHistory)
+    this.runStream(newTurn, priorHistory)
   }
 
   retryTurn(turnId: string): void {
@@ -464,13 +458,11 @@ export class BtwSessionStore {
       usage: undefined,
     }))
 
-    this.runStream(turnId, target.question, target.quotes, priorHistory)
+    this.runStream(target, priorHistory)
   }
 
   private runStream(
-    turnId: string,
-    question: string,
-    quotes: readonly BtwQuote[],
+    { id: turnId, question, quotes, preset }: BtwTurn,
     history: readonly BtwHistoryTurn[],
   ): void {
     const controller = new AbortController()
@@ -534,6 +526,7 @@ export class BtwSessionStore {
         sessionId: this.sessionId,
         scope,
         question,
+        ...(preset ? { preset } : {}),
         ...(selections.length === 1 ? { selection: selections[0] } : {}),
         ...(selections.length > 0 ? { selections } : {}),
         ...(history.length > 0 ? { history } : {}),

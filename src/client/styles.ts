@@ -24,12 +24,17 @@ const CSS_TEXT = `
   50% { opacity: 1; transform: scale(1); }
 }
 
-/* ── Selection Floating Capsule (2 actions: 追问 / 引用) ────────────── */
+/* ── Selection floating toolbar ─────────────────────────────────────── */
 
 .dsh-btw-capsule {
   position: fixed;
   z-index: 975;
   display: inline-flex;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 2px;
   padding: 4px;
@@ -105,6 +110,46 @@ const CSS_TEXT = `
   height: 16px;
   margin: 0 2px;
   background: var(--dsw-alias-separator-primary, rgba(128, 128, 128, 0.22));
+}
+
+.dsh-btw-quick {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  border-radius: 14px;
+  padding: 2px;
+  background: var(--dsw-alias-state-business-tertiary, rgba(77, 107, 254, 0.09));
+}
+
+.dsh-btw-quick button {
+  cursor: pointer;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--dsw-alias-state-business-primary, #3452cd);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  padding: 4px 8px;
+}
+
+.dsh-btw-quick button:hover:not(:disabled),
+.dsh-btw-quick button:focus-visible {
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.dsh-btw-quick button:disabled { opacity: 0.5; cursor: default; }
+.dsh-btw-quotes-header .dsh-btw-quick button { padding: 2px 6px; font-size: 11.5px; }
+
+@media (max-width: 480px) {
+  .dsh-btw-capsule { border-radius: 18px; }
+  .dsh-btw-capsule-kbd { display: none; }
+  .dsh-btw-capsule-btn { padding-inline: 8px; }
+  .dsh-btw-quick button { padding-inline: 6px; }
 }
 
 /* ── Single Floating BTW Card ───────────────────────────────────────── */
@@ -263,6 +308,7 @@ const CSS_TEXT = `
 
 .dsh-btw-quotes-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;

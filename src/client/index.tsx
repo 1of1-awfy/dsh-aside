@@ -3,7 +3,7 @@
  *
  * Mounts:
  * 1. Locale dictionaries (`inlineBtw`, zh + en) & scoped theme-aware CSS.
- * 2. `conversation.input.overlay` — 2-button selection capsule ("追问" / "引用"),
+ * 2. `conversation.input.overlay` — selection toolbar and quick questions,
  *    `⌘J` / `Ctrl+J` shortcut, single draggable BTW floating card, and composer draft bridge.
  * 3. `conversation.session.header.utilities` — compact BTW quick-toggle button with badge.
  * 4. `/btw` command decoration (`ctx.commandUi.decorate`) — bare `/btw` reveals the sole BTW surface.

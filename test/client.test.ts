@@ -27,6 +27,7 @@ import {
 } from '../src/client/store.ts'
 import { zh, formatMessage, type InlineBtwLocaleKey } from '../src/client/locales.ts'
 import { SelectionCapsule } from '../src/client/SelectionCapsule.tsx'
+import { QuickActions } from '../src/client/QuickActions.tsx'
 import { BtwFloatingCard } from '../src/client/BtwFloatingCard.tsx'
 import { BtwSidebarTab, BtwSidebarTabTitle } from '../src/client/BtwSidebarTab.tsx'
 
@@ -280,7 +281,7 @@ describe('Single BTW conversation store & mutual exclusion', () => {
 })
 
 describe('Client UI component rendering', () => {
-  it('renders SelectionCapsule with strictly 2 buttons ("追问" & "引用")', async () => {
+  it('keeps the core selection actions ("追问" & "引用") usable without quick actions', async () => {
     const onAskBtw = vi.fn()
     const onQuoteToMain = vi.fn()
     const selection = {
@@ -322,6 +323,52 @@ describe('Client UI component rendering', () => {
       root.unmount()
     })
   })
+
+  it.each(['explain', 'example', 'deep-dive', 'compare', 'connect'] as const)(
+    'sends %s from the selection toolbar without sending the draft or surrounding text',
+    async (preset) => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(createSseResponse([
+        { type: 'text-delta', text: 'ok' }, { type: 'done', finishKind: 'stop' },
+      ]))
+      const store = new BtwSessionStore({ sessionId: 'quick' })
+      store.setScope('selection')
+      store.setQuestionDraft('unfinished')
+      const multi = preset === 'compare' || preset === 'connect'
+      if (multi) store.addQuoteToBtw({ text: 'A', context: 'PRIVATE' })
+      const selection = {
+        text: 'B', context: 'PRIVATE',
+        rect: { top: 120, left: 100, bottom: 140, right: 180, width: 80, height: 20 },
+      }
+      const host = document.createElement('div')
+      const root = createRoot(host)
+      const onSubmit = vi.fn()
+      await act(async () => {
+        root.render(createElement(QuickActions, { selection, store, t: tZh, onSubmit }))
+      })
+      const buttons = Array.from(host.querySelectorAll('button'))
+      expect(buttons.map((b) => b.textContent)).toEqual(
+        multi ? ['对比', '分析关联'] : ['解释', '举例', '深入分析'],
+      )
+      expect(fetchMock).not.toHaveBeenCalled()
+      await act(async () => {
+        buttons.find((b) => b.textContent === zh[`quick.${preset}`])!.click()
+      })
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const body = String(fetchMock.mock.calls[0]?.[1]?.body)
+      expect(body).not.toMatch(/PRIVATE|unfinished/)
+      expect(JSON.parse(body)).toMatchObject({
+        preset, scope: 'selection', question: zh[`question.${preset}`],
+        selections: multi ? [{ text: 'A' }, { text: 'B' }] : [{ text: 'B' }],
+      })
+      expect(store.getSnapshot()).toMatchObject({
+        mode: 'floating', pendingQuotes: [], questionDraft: 'unfinished',
+        turns: [{ preset, status: 'done' }],
+      })
+      await act(async () => root.unmount())
+      store.dispose()
+    },
+  )
 
   it('renders BtwSidebarTab + BtwSidebarTabTitle with zero-arg useTabInfo() and mutually excludes BtwFloatingCard', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(

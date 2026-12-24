@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 // Only read geometry. The browser must perform hit testing, selection and clicks.
-export async function askFrom(page, index) {
+async function highlight(page, index) {
   const el = page.locator('[data-chat-flow] b').nth(index)
   const box = await el.boundingBox()
   const y = box.y + box.height / 2
@@ -11,8 +11,65 @@ export async function askFrom(page, index) {
   await page.mouse.move(box.x + box.width - 1, y, { steps: 12 })
   await page.mouse.up()
   assert.equal(await page.evaluate(() => getSelection()?.toString()), await el.innerText())
-  await page.locator('[data-dsh-btw-root="capsule"] button').first().click()
+  const toolbar = page.locator('[data-dsh-btw-root="capsule"]')
+  await toolbar.waitFor()
+  return toolbar
+}
+
+export async function askFrom(page, index) {
+  const toolbar = await highlight(page, index)
+  await toolbar.locator('button').first().click()
   await page.waitForFunction(() => document.activeElement?.matches('.dsh-btw-textarea'))
+}
+
+export async function checkQuickActions(page) {
+  const input = page.locator('.dsh-btw-textarea')
+  const button = name => page.getByRole('button', { name, exact: true })
+  const toolbar = await highlight(page, 0)
+  const quick = toolbar.locator('.dsh-btw-quick button')
+  assert.deepEqual(await quick.allTextContents(), ['解释', '举例', '深入分析'])
+  await toolbar.screenshot({ path: 'artifacts/quick-single.png' })
+  await toolbar.getByText('解释', { exact: true }).click()
+  await page.locator('output').waitFor()
+  assert.equal(await page.evaluate(() => window.requests[0].preset), 'explain')
+
+  page.once('dialog', dialog => dialog.accept())
+  await button('仅选中片段').click()
+  await button('钉到右侧边栏').click()
+  await button('浮窗打开').waitFor()
+  await askFrom(page, 0)
+  await input.fill('保留未发问题')
+  await highlight(page, 0)
+  assert.deepEqual(await quick.allTextContents(), ['解释', '举例', '深入分析'])
+  await highlight(page, 1)
+  assert.deepEqual(await quick.allTextContents(), ['对比', '分析关联'])
+  await toolbar.screenshot({ path: 'artifacts/quick-compare.png' })
+  await toolbar.getByText('对比', { exact: true }).click()
+  await page.locator('#side output').waitFor()
+  const compared = await page.evaluate(() => window.requests[1])
+  assert.equal(compared.preset, 'compare')
+  assert.equal(compared.scope, 'selection')
+  assert.deepEqual(compared.selections, [{ text: 'retryLimit = 3' }, { text: 'retryLimit = 5' }])
+  assert.equal(await input.inputValue(), '保留未发问题')
+  assert.equal(await page.locator('[data-composer-card] textarea').inputValue(), 'Draft')
+  assert.equal(await page.locator('.dsh-btw-card').count(), 0)
+
+  await askFrom(page, 0)
+  await askFrom(page, 1)
+  await button('分析关联').click()
+  await page.locator('#side output').nth(1).waitFor()
+  const requests = await page.evaluate(() => window.requests)
+  assert.equal(requests.length, 3)
+  assert.equal(requests[2].preset, 'connect')
+  assert.equal(requests[2].history.length, 2)
+  assert.doesNotMatch(JSON.stringify(requests.slice(1)), /UNSELECTED|保留未发问题/)
+  await input.fill('slow')
+  await input.press('Enter')
+  await highlight(page, 0)
+  assert.ok(await quick.first().isDisabled())
+  await button('停止').click()
+  assert.equal(await page.evaluate(() => window.requests.length), 4)
+  console.log('PASS quick questions, draft retention, duplicate, scope, sidebar and streaming')
 }
 
 export async function checkLayout(page, reload, round) {
@@ -89,7 +146,10 @@ export async function checkLayout(page, reload, round) {
   await askFrom(page,0)
   await askFrom(page,0)
   await page.getByRole('status').filter({hasText:'已在'}).waitFor()
-  for(let i=1;i<=8;i++) await askFrom(page,i)
+  for(let i=1;i<8;i++) await askFrom(page,i)
+  const overflow = await highlight(page, 8)
+  assert.equal(await overflow.locator('.dsh-btw-quick').count(), 0)
+  await overflow.locator('button').first().click()
   await page.getByRole('status').filter({hasText:'最多'}).waitFor()
   assert.equal(await page.locator('.dsh-btw-quotes-item').count(),8)
   await input.fill('多行输入\n'.repeat(10))

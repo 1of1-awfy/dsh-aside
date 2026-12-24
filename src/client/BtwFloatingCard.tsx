@@ -75,8 +75,8 @@ function FloatingSurface({ store, t }: BtwFloatingCardProps) {
   }, [])
 
   useLayoutEffect(() => {
-    if (state.pendingQuotes.length) setCollapsed(false)
-  }, [state.pendingQuotes])
+    if (state.pendingQuotes.length || state.turns.length) setCollapsed(false)
+  }, [state.pendingQuotes, state.turns.length])
 
   const start = (e: PointerEvent<HTMLElement>, resize: boolean) => {
     if (compact || gesture || e.button !== 0 || !e.isPrimary) return

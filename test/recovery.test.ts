@@ -133,6 +133,33 @@ it.each(['stop', 'resetConversation', 'dispose'] as const)(
   },
 )
 
+it('quick actions keep the active stream intact and retry the exact original intent', async () => {
+  const flow = pending()
+  const mock = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(flow.response)
+    .mockResolvedValueOnce(answer())
+    .mockResolvedValueOnce(answer())
+  const s = setup()
+  s.addQuoteToBtw({ text: 'first' })
+  s.submitQuestion('Explain this', 'explain')
+  s.addQuoteToBtw({ text: 'next' })
+  s.submitQuestion('Do not interrupt', 'example')
+  expect(mock).toHaveBeenCalledTimes(1)
+  expect(mock.mock.calls[0][1]?.signal?.aborted).toBe(false)
+  s.stop()
+  flow.end()
+  s.retryTurn(s.getSnapshot().turns[0].id)
+  await tick()
+  expect(JSON.parse(String(mock.mock.calls[1][1]?.body)).preset).toBe('explain')
+  expect(mock.mock.calls[1][1]?.body).toBe(mock.mock.calls[0][1]?.body)
+  expect(s.getSnapshot().pendingQuotes.map(q => q.text)).toEqual(['next'])
+  s.submitQuestion('Manual follow-up')
+  await tick()
+  const followUp = JSON.parse(String(mock.mock.calls[2][1]?.body))
+  expect(followUp.preset).toBeUndefined()
+  expect(followUp.history[0]).toEqual({ role: 'user', text: 'Explain this', quotes: ['first'] })
+})
+
 it.each([429, 500, 'offline', 'bad frame', 'no model'])('E04 recovery after %s', async (failure) => {
   const mock = vi
     .spyOn(globalThis, 'fetch')

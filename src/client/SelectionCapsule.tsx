@@ -1,10 +1,10 @@
 /**
- * Minimal 2-button floating action capsule anchored to the user's text selection inside chat:
+ * Floating toolbar with two core actions and contextual quick questions:
  * - "追问 / Ask BTW" (`⌘J` / `Ctrl+J`): quotes/stacks the excerpt into the sole BTW conversation.
  * - "引用 / Quote": inserts the excerpt directly into the main composer as a Markdown blockquote.
  */
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { QuoteIcon, SparkleIcon } from './icons.tsx'
 import type { TranslateFn } from './locales.ts'
@@ -16,6 +16,7 @@ export interface SelectionCapsuleProps {
   readonly t: TranslateFn
   readonly onAskBtw: (selection: ChatSelection) => void
   readonly onQuoteToMain: (selection: ChatSelection) => void
+  readonly children?: ReactNode
 }
 
 const isMac =
@@ -27,6 +28,7 @@ export function SelectionCapsule({
   t,
   onAskBtw,
   onQuoteToMain,
+  children,
 }: SelectionCapsuleProps) {
   const ref = useRef<HTMLDivElement | null>(null)
   const [pos, setPos] = useState<Point2D>(() =>
@@ -43,14 +45,17 @@ export function SelectionCapsule({
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const rect = el.getBoundingClientRect()
-    setPos(
-      computeCapsulePosition(
+    const position = () => {
+      // offsetWidth/Height ignore the pop-in transform, including when actions wrap.
+      setPos(computeCapsulePosition(
         selection.rect,
-        { width: rect.width || 186, height: rect.height || 38 },
+        { width: el.offsetWidth, height: el.offsetHeight },
         { width: window.innerWidth, height: window.innerHeight },
-      ),
-    )
+      ))
+    }
+    position()
+    window.addEventListener('resize', position)
+    return () => window.removeEventListener('resize', position)
   }, [selection.rect, pendingCount])
 
   if (typeof document === 'undefined') return null
@@ -91,6 +96,7 @@ export function SelectionCapsule({
         <QuoteIcon size={13} />
         <span>{t('capsule.quote')}</span>
       </button>
+      {children}
     </div>,
     document.body,
   )

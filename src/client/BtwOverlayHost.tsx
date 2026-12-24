@@ -3,8 +3,7 @@
  *
  * Responsibilities:
  * 1. Bridges DSH's `inputActions.setDraft` & live draft text into `BtwSessionStore`.
- * 2. Watches text selections inside the chat transcript and renders the 2-button
- *    `SelectionCapsule` ("追问" -> BTW, "引用" -> Main Composer).
+ * 2. Watches text selections and offers queue, quote and immediate BTW actions.
  * 3. Handles shortcuts:
  *    - `⌘J` / `Ctrl+J`: quote current selection into BTW (or toggle BTW window).
  *    - `Esc`: close floating BTW card when active.
@@ -25,6 +24,7 @@ import {
 import { extractChatSelection, type ChatSelection } from './selection.ts'
 import type { BtwSessionStore } from './store.ts'
 import { SelectionCapsule } from './SelectionCapsule.tsx'
+import { QuickActions } from './QuickActions.tsx'
 import { BtwFloatingCard } from './BtwFloatingCard.tsx'
 
 export type BtwOverlayHostProps = PropsRuntime<'conversation.input.overlay'> &
@@ -115,25 +115,19 @@ export function BtwOverlayHost({
     }
   }, [])
 
-  const clearNativeSelection = () => {
+  const dismissSelection = useCallback(() => {
+    setSelection(null)
     try {
       window.getSelection()?.removeAllRanges()
     } catch {
       // Ignore selection clear errors in restricted environments.
     }
-  }
+  }, [])
 
   const handleAskBtw = useCallback(
     (sel: ChatSelection) => {
-      setSelection(null)
-      clearNativeSelection()
-      const res = store.addQuoteToBtw(
-        {
-          text: sel.text,
-          ...(sel.context !== undefined ? { context: sel.context } : {}),
-        },
-        sel.rect,
-      )
+      dismissSelection()
+      const res = store.addQuoteToBtw(sel, sel.rect)
       if (res.status === 'added' && res.count > 1) {
         store.showToast(t('quote.stackedToast', { n: res.count }))
       } else if (res.status === 'duplicate') {
@@ -142,16 +136,15 @@ export function BtwOverlayHost({
         store.showToast(t('quote.limitToast'))
       }
     },
-    [store, t],
+    [store, t, dismissSelection],
   )
 
   const handleQuoteToMain = useCallback(
     (sel: ChatSelection) => {
-      setSelection(null)
-      clearNativeSelection()
+      dismissSelection()
       store.quoteToMainComposer(sel.text, t('action.quotedMain'))
     },
-    [store, t],
+    [store, t, dismissSelection],
   )
 
   // Global shortcuts:
@@ -193,7 +186,9 @@ export function BtwOverlayHost({
           t={t}
           onAskBtw={handleAskBtw}
           onQuoteToMain={handleQuoteToMain}
-        />
+        >
+          <QuickActions store={store} t={t} selection={selection} onSubmit={dismissSelection} />
+        </SelectionCapsule>
       )}
 
       <BtwFloatingCard store={store} t={t} />

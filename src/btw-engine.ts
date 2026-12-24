@@ -244,8 +244,9 @@ export function buildBtwPrompt(
 
   // On the first turn, place highlighted excerpts in the system framing; on follow-up turns,
   // newly attached excerpts ride on the user message itself so history order stays exact.
-  if (!isFollowUp && selections.length > 0) {
-    systemParts.push(...formatSelectionsSection(selections))
+  if (selections.length > 0) {
+    if (!isFollowUp) systemParts.push(...formatSelectionsSection(selections))
+    // A follow-up carries quotes on the latest user message but still has its own intent.
     const extra = presetGuidance(effectivePreset, selections.length)
     if (extra) {
       systemParts.push(`\nTask focus: ${extra}`)
