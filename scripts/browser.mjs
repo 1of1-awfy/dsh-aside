@@ -3,6 +3,7 @@ import { askFrom, checkLayout } from './layout-checks.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { checkQuoteNavigation } from './quote-navigation.mjs'
 const browser = await chromium.launch(
   process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chrome' },
 )
@@ -214,6 +215,10 @@ try {
       }, undefined, { timeout: 3000 })
       console.log(round, 'PASS composer in viewport at 580x510')
       if (round === 1) await page.screenshot({ path: 'artifacts/fixture.png' })
+      if (round === 3) {
+        await checkQuoteNavigation(page, reload)
+        assert.deepEqual(errors, [])
+      }
     } catch (e) {
       await page.screenshot({path:'artifacts/failed.png'})
       throw e

@@ -2,6 +2,8 @@
  * DOM selection extraction and viewport-safe floating geometry helpers.
  */
 
+import { captureSource, conversationSession, type QuoteSource } from './quote-source.ts'
+
 export interface AnchorRect {
   readonly top: number
   readonly left: number
@@ -14,6 +16,7 @@ export interface AnchorRect {
 export interface ChatSelection {
   readonly text: string
   readonly context?: string
+  readonly source?: QuoteSource
   readonly rect: AnchorRect
 }
 
@@ -35,6 +38,7 @@ function elementFromNode(node: Node | null): Element | null {
 function isExcludedElement(el: Element | null): boolean {
   if (el === null) return true
   if (el.closest('[data-dsh-btw-root]')) return true
+  if (el.closest('[data-composer-seat], [data-conversation-region="composer"]')) return true
   if (el.closest('[data-composer-card]')) return true
   if (el.closest('[data-composer-input]')) return true
   if (el.closest('textarea, input, select, [contenteditable="true"], [role="dialog"]')) return true
@@ -77,6 +81,7 @@ function extractSurroundingContext(anchorEl: Element, selectedText: string): str
  */
 export function extractChatSelection(
   win: Window = window,
+  sessionId?: string,
 ): ChatSelection | null {
   const sel = win.getSelection()
   if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null
@@ -88,11 +93,12 @@ export function extractChatSelection(
   const focusEl = elementFromNode(sel.focusNode)
   if (isExcludedElement(anchorEl) || isExcludedElement(focusEl)) return null
 
-  // Require at least one endpoint inside the chat transcript container.
-  const transcriptEl = findTranscriptAncestor(anchorEl) ?? findTranscriptAncestor(focusEl)
-  if (!transcriptEl) return null
-
   const range = sel.getRangeAt(0)
+  const transcriptEl = findTranscriptAncestor(elementFromNode(range.commonAncestorContainer))
+  if (!transcriptEl) return null
+  const owner = conversationSession(transcriptEl)
+  if (owner !== null && sessionId !== undefined && owner !== sessionId) return null
+
   let rawRect = range.getBoundingClientRect()
   if (rawRect.width === 0 && rawRect.height === 0) {
     const first = range.getClientRects()[0]
@@ -106,6 +112,7 @@ export function extractChatSelection(
 
   return {
     text: clippedText,
+    source: captureSource(range, MAX_SELECTION_TEXT),
     ...(context !== undefined ? { context } : {}),
     rect: {
       top: rawRect.top,

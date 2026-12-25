@@ -20,16 +20,17 @@ import {
 import { compactView, readLayout, saveLayout, type Layout } from './layout.ts'
 import type { AnchorRect, Point2D } from './selection.ts'
 import { fetchBtwStream } from './stream-client.ts'
+import type { QuoteSource } from './quote-source.ts'
 
-export interface BtwQuote {
+export interface BtwQuote extends BtwQuoteInput {
   readonly id: string
-  readonly text: string
-  readonly context?: string
 }
 
 export interface BtwQuoteInput {
   readonly text: string
   readonly context?: string
+  /** Client-only. Selection payloads and follow-up history use explicit field lists. */
+  readonly source?: QuoteSource
 }
 
 export type BtwTurnStatus = 'streaming' | 'done' | 'aborted' | 'error'
@@ -89,6 +90,7 @@ function toBtwQuote(input: BtwQuoteInput): BtwQuote {
   return {
     id: makeId('q'),
     text: input.text.trim(),
+    ...(input.source ? { source: input.source } : {}),
     ...(input.context !== undefined ? { context: input.context } : {}),
   }
 }
@@ -161,7 +163,7 @@ export function formatDraftInsertion(
 }
 
 export class BtwSessionStore {
-  private readonly sessionId: string
+  readonly sessionId: string
   private readonly deps: BtwSessionStoreDeps
   private readonly listeners = new Set<() => void>()
   private activeController: AbortController | null = null

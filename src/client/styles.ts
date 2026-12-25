@@ -281,20 +281,38 @@ const CSS_TEXT = `
   background: var(--dsw-specific-bubble, var(--dsw-alias-bg-module-platform, rgba(128, 128, 128, 0.08)));
 }
 
+::highlight(dsh-btw-source) {
+  background-color: #ffe085;
+  color: #352505;
+}
+
 .dsh-btw-quote-index {
+  font-family: inherit;
+  cursor: pointer;
+  border: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 18px;
-  min-width: 22px;
-  padding: 0 5px;
+  height: 22px;
+  min-width: 32px;
+  padding: 0 6px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   background: var(--dsw-alias-state-business-tertiary, rgba(77, 107, 254, 0.14));
   color: var(--dsw-alias-state-business-primary, #4d6bfe);
   flex-shrink: 0;
   margin-top: 1px;
+}
+
+.dsh-btw-quote-index::after { content: '↗'; margin-left: 2px; }
+.dsh-btw-quote-index:hover {
+  background: var(--dsw-alias-state-business-primary, #4d6bfe);
+  color: white;
+}
+.dsh-btw-quote-index:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary, #4d6bfe);
+  outline-offset: 1px;
 }
 
 .dsh-btw-quotes-item-body {

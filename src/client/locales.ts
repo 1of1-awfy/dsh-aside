@@ -44,6 +44,8 @@ export const zh = {
   'action.collapseQuote': '收起',
 
   'quote.label': '引用片段',
+  'quote.locate': '定位原文',
+  'quote.unavailable': '原文已变化或未加载，暂时无法定位。',
   'quote.pendingLabel': '已引用片段',
   'quote.clearAll': '清空',
   'quote.remove': '移除该引用',
@@ -111,6 +113,8 @@ export const en: Record<InlineBtwLocaleKey, string> = {
   'action.collapseQuote': 'Collapse',
 
   'quote.label': 'Quoted excerpt',
+  'quote.locate': 'Jump to source',
+  'quote.unavailable': 'The source has changed or is no longer loaded.',
   'quote.pendingLabel': 'Queued excerpts',
   'quote.clearAll': 'Clear',
   'quote.remove': 'Remove excerpt',

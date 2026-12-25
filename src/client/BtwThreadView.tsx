@@ -26,6 +26,7 @@ import {
   StopIcon,
   ThinkIcon,
 } from './icons.tsx'
+import { revealSource, type QuoteSource } from './quote-source.ts'
 import type { TranslateFn } from './locales.ts'
 import type { BtwSessionStore, BtwTurn } from './store.ts'
 
@@ -163,6 +164,33 @@ export function BtwThreadView({
     setExpandedQuotes((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
+  const clearSource = useRef<(() => void) | null>(null)
+  const empty = !pendingQuotes.length && !turns.length
+  useEffect(() => () => {
+    clearSource.current?.()
+    clearSource.current = null
+  }, [store, state.scope, empty])
+
+  function quoteNumber(source: QuoteSource | undefined, index: number) {
+    const label = `${t('quote.locate')} #${index + 1}`
+    return (
+      <button
+        type="button"
+        className="dsh-btw-quote-index"
+        title={label}
+        aria-label={label}
+        onClick={(event) => {
+          clearSource.current?.()
+          const card = event.currentTarget.closest('.dsh-btw-card')?.getBoundingClientRect()
+          clearSource.current = source ? revealSource(source, store.sessionId, card) : null
+          if (!clearSource.current) store.showToast(t('quote.unavailable'))
+        }}
+      >
+        #{index + 1}
+      </button>
+    )
+  }
+
   return (
     <div className="dsh-btw-thread-shell">
       <div ref={scrollRef} className="dsh-btw-scroll" onScroll={handleScroll}>
@@ -187,9 +215,7 @@ export function BtwThreadView({
                       const expanded = Boolean(expandedQuotes[q.id])
                       return (
                         <div key={q.id} className="dsh-btw-turn-quote-card" title={q.text}>
-                          {turn.quotes.length > 1 && (
-                            <span className="dsh-btw-quote-index">#{qIdx + 1}</span>
-                          )}
+                          {quoteNumber(q.source, qIdx)}
                           <div className="dsh-btw-quotes-item-body">
                             <p
                               className={`dsh-btw-quote-text${!expanded && isLong ? ' dsh-btw-quote-text--clamped' : ''}`}
@@ -355,9 +381,7 @@ export function BtwThreadView({
               const expanded = Boolean(expandedQuotes[q.id])
               return (
                 <div key={q.id} className="dsh-btw-quotes-item" title={q.text}>
-                  {pendingQuotes.length > 1 && (
-                    <span className="dsh-btw-quote-index">#{idx + 1}</span>
-                  )}
+                  {quoteNumber(q.source, idx)}
                   <div className="dsh-btw-quotes-item-body">
                     <p
                       className={`dsh-btw-quote-text${!expanded && isLong ? ' dsh-btw-quote-text--clamped' : ''}`}

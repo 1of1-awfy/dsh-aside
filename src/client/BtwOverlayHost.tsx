@@ -72,13 +72,14 @@ export function BtwOverlayHost({
   }, [store, inputActions])
 
   useEffect(() => {
+    setSelection(null)
     let timer: ReturnType<typeof setTimeout> | null = null
 
     const refreshSelection = () => {
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => {
         timer = null
-        setSelection(extractChatSelection(window))
+        setSelection(extractChatSelection(window, store.sessionId))
       }, 24)
     }
 
@@ -113,7 +114,7 @@ export function BtwOverlayHost({
       document.removeEventListener('selectionchange', onSelectionChange)
       window.removeEventListener('scroll', onScroll, true)
     }
-  }, [])
+  }, [store])
 
   const clearNativeSelection = () => {
     try {
@@ -130,6 +131,7 @@ export function BtwOverlayHost({
       const res = store.addQuoteToBtw(
         {
           text: sel.text,
+          source: sel.source,
           ...(sel.context !== undefined ? { context: sel.context } : {}),
         },
         sel.rect,
@@ -174,6 +176,8 @@ export function BtwOverlayHost({
 
       const liveSelection = extractChatSelection(window)
       if (liveSelection) {
+        const owner = liveSelection.source?.session
+        if (owner && owner !== store.sessionId) return
         handleAskBtw(liveSelection)
         return
       }
